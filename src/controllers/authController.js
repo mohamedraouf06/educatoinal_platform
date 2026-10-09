@@ -1,6 +1,3 @@
-// ⚠️ لازم يتحمّل هنا بالذات (أول سطر) عشان ترتيب تحميل الـ ES Modules:
-// كل الـ imports في المشروع بتتقيّم قبل ما جسم server.js (ومنه dotenv.config()) يشتغل،
-// فمينفعش نعتمد إن server.js هو اللي هيحمّل الـ env قبل ما الملف ده يتقرأ
 import "dotenv/config";
 import { randomBytes, createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
@@ -8,7 +5,6 @@ import bcrypt from "bcrypt";
 import { Resend } from "resend";
 import { User } from "../models/models.js";
 
-// ❗️ لازم الـ JWT_SECRET يكون متعرف في الـ .env، وإلا مينفعش نوقع أو نتحقق من أي توكن بأمان
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   throw new Error(
@@ -18,18 +14,13 @@ if (!JWT_SECRET) {
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-// رابط الفرونت إند بتاع الـ Production (يتقرأ من الـ env، وليه fallback لو الـ env مش متظبطة)
 const CLIENT_URL =
   process.env.CLIENT_URL || "https://educatoinal-platform-frontend.vercel.app";
 
-// ==========================================
-// REGISTER LOGIC
-// ==========================================
 export const registerUser = async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
-    // 1. Validation: Check if user exists — بنجيب بس الـ _id، إحنا محتاجين نتأكد من الوجود بس
     const existingUser = await User.findOne({ email }).select("_id").lean();
     if (existingUser) {
       return res
@@ -37,11 +28,9 @@ export const registerUser = async (req, res) => {
         .json({ message: "This email is already registered!" });
     }
 
-    // 2. Security: Hash password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    // 3. Creation: Create new user document
     const newUser = new User({
       name,
       email,
@@ -49,7 +38,6 @@ export const registerUser = async (req, res) => {
       role: "student",
     });
 
-    // 4. Persistence: Save to MongoDB
     await newUser.save();
 
     res
@@ -60,33 +48,24 @@ export const registerUser = async (req, res) => {
   }
 };
 
-// ==========================================
-// LOGIN LOGIC
-// ==========================================
 export const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // 1. Check if the user exists in the database
     const user = await User.findOne({ email });
     if (!user) {
       return res.status(400).json({ message: "Invalid Email or Password!" });
     }
 
-    // 2. Compare incoming plain text password with the stored hashed password
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: "Invalid Email or Password!" });
     }
 
-    // 3. Generate a secure JWT Token containing user payload (ID and Role)
-    const token = jwt.sign(
-      { userId: user._id, role: user.role },
-      JWT_SECRET,
-      { expiresIn: "7d" }, // Token expires in 7 days for security reasons
-    );
+    const token = jwt.sign({ userId: user._id, role: user.role }, JWT_SECRET, {
+      expiresIn: "7d",
+    });
 
-    // 4. Send back the token and public user profile details
     res.status(200).json({
       message: "Logged in successfully!",
       status: "success",
@@ -103,9 +82,6 @@ export const loginUser = async (req, res) => {
   }
 };
 
-// ==========================================
-// GET USER PROFILE
-// ==========================================
 export const getUserProfile = async (req, res) => {
   try {
     const currentuser = await User.findById(req.user.userId)
@@ -120,36 +96,27 @@ export const getUserProfile = async (req, res) => {
   }
 };
 
-// ==========================================
-// FORGOT PASSWORD
-// ==========================================
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
     const user = await User.findOne({ email });
 
     if (!user) {
-      // إرجاع استجابة نجاح لمنع الـ Email Enumeration للحفاظ على الأمان
       return res.json({
         success: true,
         message: "لو الإيميل مسجل عندنا، هتوصلك رسالة بالتعليمات.",
       });
     }
 
-    // توليد التوكن وتحديد وقت صلاحية (15 دقيقة)
     const resetToken = randomBytes(32).toString("hex");
     const hashedToken = createHash("sha256").update(resetToken).digest("hex");
 
     user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpires = Date.now() + 15 * 60 * 1000; // 15 دقيقة
+    user.resetPasswordExpires = Date.now() + 15 * 60 * 1000;
     await user.save();
 
-    // رابط إعادة التعيين الحقيقي على دومين الفرونت إند بتاع الـ Production
     const resetUrl = `${CLIENT_URL}/reset-password/${resetToken}`;
 
-    // 📧 إرسال إيميل حقيقي عن طريق Resend
-    // ⚠️ ملحوظة: Resend SDK مبيعملش throw لو فيه خطأ من الـ API (زي قيود الـ sandbox)،
-    // بيرجّع { data, error } عادي، فلازم نتأكد من error بنفسنا وإلا الخطأ هيختفي بصمت
     try {
       const { error: sendError } = await resend.emails.send({
         from: "German Academy <onboarding@resend.dev>",
@@ -175,7 +142,6 @@ export const forgotPassword = async (req, res) => {
       }
     } catch (emailError) {
       console.error("❌ Failed to send reset email via Resend:", emailError);
-      // مبنرجعش تفاصيل الخطأ للعميل عشان منكسرش سياسة عدم الكشف عن وجود الإيميل من عدمه
     }
 
     res.json({
@@ -189,18 +155,13 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// ==========================================
-// RESET PASSWORD
-// ==========================================
 export const resetPassword = async (req, res) => {
   try {
     const { token } = req.params;
     const { newPassword } = req.body;
 
-    // تشفير التوكن القادم للبحث عنه في الداتابيز
     const hashedToken = createHash("sha256").update(token).digest("hex");
 
-    // البحث عن المستخدم والتأكد من أن التوكن لم تنتهِ صلاحيته
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpires: { $gt: Date.now() },
@@ -212,7 +173,6 @@ export const resetPassword = async (req, res) => {
         .json({ success: false, message: "الرابط غير صالح أو انتهت صلاحيته." });
     }
 
-    // تشفير كلمة السر الجديدة وتصفير التوكن
     user.password = await bcrypt.hash(newPassword, 10);
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;

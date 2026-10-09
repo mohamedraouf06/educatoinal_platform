@@ -11,7 +11,7 @@ const couponSchema = new mongoose.Schema(
     },
     discountPercent: { type: Number, required: true, min: 1, max: 100 },
     expiresAt: { type: Date },
-    maxUses: { type: Number }, // لو فاضي = بلا حد
+    maxUses: { type: Number },
     usedCount: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
   },

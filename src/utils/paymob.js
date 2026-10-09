@@ -1,12 +1,6 @@
-// ⚠️ لازم يتحمّل هنا بالذات (أول سطر): paymentController.js بيعمل import للملف ده،
-// وكل الـ imports بتتقيّم قبل ما جسم server.js (ومنه dotenv.config() بتاعه) يشتغل —
-// فمن غير السطر ده، المفاتيح تحت كانت هتفضل undefined دايمًا وقت التشغيل الحقيقي،
-// حتى لو .env مظبوط صح 100%. (نفس الباگ اللي اتصلح في authController.js وbunnyStream.js)
 import "dotenv/config";
 import { createHmac } from "node:crypto";
 
-// المفاتيح دي بتتقرا من .env — لو لسه ما ضفتهاش، أي محاولة دفع هترجع خطأ واضح
-// بدل ما تكسر السيرفر كله (نفس فلسفة bunnyStream.js)
 const PAYMOB_API_KEY = process.env.PAYMOB_API_KEY;
 const PAYMOB_INTEGRATION_ID = process.env.PAYMOB_INTEGRATION_ID;
 const PAYMOB_IFRAME_ID = process.env.PAYMOB_IFRAME_ID;
@@ -22,7 +16,6 @@ function assertPaymobConfigured() {
   }
 }
 
-// 1) طلب Auth Token من Paymob (أول خطوة في أي عملية دفع)
 export async function getPaymobAuthToken() {
   assertPaymobConfigured();
 
@@ -41,7 +34,6 @@ export async function getPaymobAuthToken() {
   return data.token;
 }
 
-// 2) إنشاء Order عند Paymob وإرجاع الـ order id بتاعه
 export async function createPaymobOrder(authToken, amountCents) {
   const res = await fetch(`${PAYMOB_BASE}/ecommerce/orders`, {
     method: "POST",
@@ -64,7 +56,6 @@ export async function createPaymobOrder(authToken, amountCents) {
   return data.id;
 }
 
-// 3) طلب Payment Key — التوكن اللي بنستخدمه نبني بيه رابط صفحة الدفع (iframe)
 export async function getPaymobPaymentKey(authToken, amountCents, orderId, billing) {
   const res = await fetch(`${PAYMOB_BASE}/acceptance/payment_keys`, {
     method: "POST",
@@ -105,14 +96,11 @@ export async function getPaymobPaymentKey(authToken, amountCents, orderId, billi
   return data.token;
 }
 
-// 4) بناء رابط صفحة الدفع (iframe) اللي بنوجّه الطالب له
 export function buildPaymobIframeUrl(paymentToken) {
   assertPaymobConfigured();
   return `https://accept.paymob.com/api/acceptance/iframes/${PAYMOB_IFRAME_ID}?payment_token=${paymentToken}`;
 }
 
-// ترتيب الحقول الرسمي من مستندات Paymob لحساب الـ HMAC بتاع الـ webhook
-// https://docs.paymob.com/docs/transaction-callbacks
 const HMAC_FIELDS_ORDER = [
   "amount_cents",
   "created_at",
@@ -142,8 +130,6 @@ function getNestedValue(obj, path) {
     .reduce((acc, key) => (acc == null ? acc : acc[key]), obj);
 }
 
-// 5) التحقق من إن الـ webhook جاي فعلاً من Paymob ومحدش زوّره
-// بنجمع القيم بالترتيب الرسمي ده، ونعمل HMAC-SHA512 بمفتاح السر، ونقارنه بالـ hmac الجاي في الـ query
 export function verifyPaymobHmac(transactionObj, receivedHmac) {
   if (!PAYMOB_HMAC_SECRET) {
     throw new Error("PAYMOB_HMAC_SECRET is not configured in .env");

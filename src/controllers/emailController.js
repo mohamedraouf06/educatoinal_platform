@@ -3,7 +3,6 @@ import { Email } from "../models/models.js";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-// 1️⃣ إرسال إيميل وحفظه كـ Sent في الداتابيز
 export const sendEmail = async (req, res) => {
   try {
     const { to, subject, message } = req.body;
@@ -28,13 +27,12 @@ export const sendEmail = async (req, res) => {
       });
     }
 
-    // 💾 حفظ الإيميل الصادر في قاعدة البيانات
     const savedEmail = await Email.create({
       from: "onboarding@resend.dev",
       to,
       subject,
       message,
-      direction: "outbound", // أو sent
+      direction: "outbound",
       receivedAt: new Date(),
     });
 
@@ -51,7 +49,6 @@ export const sendEmail = async (req, res) => {
   }
 };
 
-// 2️⃣ استقبال الـ Webhook وحفظ الإيميل الوارد
 export const emailWebhook = async (req, res) => {
   try {
     console.log("🔥 WEBHOOK HIT");
@@ -81,10 +78,8 @@ export const emailWebhook = async (req, res) => {
   }
 };
 
-// 3️⃣ جلب البريد الوارد (Inbox) 👈 اللي كانت ناقصة ومسببة Error
 export const getInbox = async (req, res) => {
   try {
-    // بيجيب الرسائل الواردة فقط أو الرسائل اللي مش outbound
     const emails = await Email.find({ direction: { $ne: "outbound" } })
       .sort({
         receivedAt: -1,
@@ -103,7 +98,6 @@ export const getInbox = async (req, res) => {
   }
 };
 
-// 4️⃣ جلب البريد الصادر (Sent)
 export const getSentEmails = async (req, res) => {
   try {
     const emails = await Email.find({ direction: "outbound" })

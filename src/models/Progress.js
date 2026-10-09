@@ -26,7 +26,6 @@ const progressSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// منع تكرار إنشاء أكثر من سجل لنفس الطالب ونفس الكورس
 progressSchema.index({ userId: 1, courseId: 1 }, { unique: true });
 
 const Progress = mongoose.model("Progress", progressSchema);

@@ -1,4 +1,3 @@
-// createAdmin.js
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -13,7 +12,6 @@ const createAdmin = async () => {
     const adminEmail = "admin@main.com";
     const adminPassword = "admin@main.com";
 
-    // Check if admin already exists
     const existingAdmin = await User.findOne({ email: adminEmail });
 
     if (existingAdmin) {
@@ -21,10 +19,8 @@ const createAdmin = async () => {
       process.exit(0);
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
-    // Create admin
     const admin = new User({
       name: "Academy Admin",
       email: adminEmail,

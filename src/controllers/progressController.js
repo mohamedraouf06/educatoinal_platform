@@ -10,7 +10,6 @@ export const getCourseProgress = async (req, res) => {
       .populate("lastAccessedLesson", "title videoUrl")
       .lean();
 
-    // لو الطالب أول مرة يفتح الكورس، بننشئ له سجل جديد أوتوماتيك
     if (!progress) {
       progress = await Progress.create({
         userId,
@@ -36,7 +35,7 @@ export const getCourseProgress = async (req, res) => {
 export const toggleLessonCompletion = async (req, res) => {
   try {
     const userId = req.user?.userId || req.user?._id || req.user?.id;
-    const { courseId, lessonId } = req.body; // 👈 استقبال الـ courseId والـ lessonId مباشرة
+    const { courseId, lessonId } = req.body;
 
     if (!courseId || !lessonId) {
       return res.status(400).json({
@@ -58,14 +57,11 @@ export const toggleLessonCompletion = async (req, res) => {
     const isCompleted = progress.completedLessons.includes(lessonId);
 
     if (isCompleted) {
-      // إلغاء تحديد الدرس (Unmark)
       progress.completedLessons.pull(lessonId);
     } else {
-      // إكمال الدرس (Mark as Completed)
       progress.completedLessons.push(lessonId);
     }
 
-    // تحديث آخر درس وصل له الطالب
     progress.lastAccessedLesson = lessonId;
 
     await progress.save();

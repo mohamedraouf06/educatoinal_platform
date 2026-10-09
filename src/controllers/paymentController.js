@@ -12,8 +12,6 @@ import {
   verifyPaymobHmac,
 } from "../utils/paymob.js";
 
-// إيميل ترحيبي بعد نجاح الدفع — نفس نمط sendEmail في emailController.js
-// (بيتحفظ كمان في جدول Email عشان يظهر في تبويب "Sent" بلوحة الأدمن)
 async function sendPurchaseConfirmationEmail(user, course) {
   const courseTitle = course?.title || "الكورس";
   const subject = `تم تفعيل اشتراكك في ${courseTitle}!`;
@@ -41,7 +39,6 @@ async function sendPurchaseConfirmationEmail(user, course) {
   });
 }
 
-// 1) بدء عملية الدفع — بيرجع رابط صفحة Paymob اللي الفرونت إند بيوجّه الطالب لها
 export const initiatePayment = async (req, res) => {
   try {
     const userId = req.user?.userId;
@@ -52,10 +49,7 @@ export const initiatePayment = async (req, res) => {
     }
 
     const [user, course] = await Promise.all([
-      // ⚠️ مش بنحط .lean() هنا عشان محتاجين enrolledCourses.includes() تفضل شغالة
-      // وبنجيب بس name/email/enrolledCourses، دول الحقول المستخدمة هنا فقط
       User.findById(userId).select("name email enrolledCourses"),
-      // course بنقرا منه بس السعر، من غير أي تعديل عليه، فآمن نستخدم .lean()
       Course.findById(courseId).select("price").lean(),
     ]);
 
@@ -71,12 +65,9 @@ export const initiatePayment = async (req, res) => {
         .json({ message: "You are already enrolled in this course" });
     }
 
-    // 🎯 المبلغ بيتحسب من سعر الكورس المخزّن في السيرفر مباشرة — مش من أي قيمة جاية من الفرونت،
-    // عشان محدش يقدر يعدّل السعر من عنده وقت الطلب
     let amountCents = Math.round(course.price * 100);
     let appliedCoupon = null;
 
-    // لو الطالب دخّل كود كوبون، بنتحقق منه من السيرفر (موجود، مفعّل، لسه صالح، تحت الحد الأقصى للاستخدام)
     if (couponCode) {
       const coupon = await Coupon.findOne({
         code: couponCode.trim().toUpperCase(),
@@ -139,8 +130,6 @@ export const initiatePayment = async (req, res) => {
   }
 };
 
-// 2) الـ Webhook — Paymob بينادي عليه بعد أي عملية دفع (نجحت أو فشلت)
-// الأمان كله معتمد على التحقق من الـ HMAC هنا، مش على أي حاجة جاية من المتصفح
 export const paymobWebhook = async (req, res) => {
   try {
     const receivedHmac = req.query.hmac;
@@ -168,7 +157,6 @@ export const paymobWebhook = async (req, res) => {
       return res.status(404).json({ message: "Payment record not found" });
     }
 
-    // Idempotency: لو اتعالجت قبل كده (Paymob ممكن يبعت نفس الـ webhook أكتر من مرة)
     if (payment.status === "success") {
       return res.status(200).json({ message: "Already processed" });
     }
@@ -179,8 +167,6 @@ export const paymobWebhook = async (req, res) => {
       payment.status = "success";
       await payment.save();
 
-      // بنزوّد عداد استخدام الكوبون هنا بس، بعد تأكيد الدفع الفعلي —
-      // مش وقت initiatePayment، عشان لو الطالب سابت الدفع في النص الكوبون ميتحرقش
       if (payment.couponCode) {
         await Coupon.updateOne(
           { code: payment.couponCode },
@@ -196,7 +182,6 @@ export const paymobWebhook = async (req, res) => {
         await user.save();
       }
 
-      // 📧 إيميل ترحيبي بعد الشراء — مش بنوقف الـ webhook لو الإرسال فشل
       if (user) {
         const course = await Course.findById(payment.courseId)
           .select("title")

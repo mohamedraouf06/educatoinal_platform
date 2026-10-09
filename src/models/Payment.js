@@ -13,7 +13,6 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
     amountCents: { type: Number, required: true },
-    // رقم الأوردر عند Paymob — بنستخدمه نربط بيه الـ webhook بعملية الدفع الصحيحة
     paymobOrderId: { type: Number, required: true, unique: true },
     couponCode: { type: String },
     discountPercent: { type: Number },
@@ -26,7 +25,6 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// بتسرّع أي استعلام مستقبلي زي "كل عمليات الدفع بتاعة طالب معين" أو "بتاعة كورس معين"
 paymentSchema.index({ userId: 1 });
 paymentSchema.index({ courseId: 1 });
 

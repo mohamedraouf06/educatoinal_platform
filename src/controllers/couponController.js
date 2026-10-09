@@ -1,6 +1,5 @@
 import Coupon from "../models/Coupon.js";
 
-// إنشاء كوبون جديد (أدمن بس)
 export const createCoupon = async (req, res) => {
   try {
     const { code, discountPercent, expiresAt, maxUses } = req.body;
@@ -29,7 +28,6 @@ export const createCoupon = async (req, res) => {
   }
 };
 
-// جلب كل الكوبونات (أدمن بس)
 export const getAllCoupons = async (req, res) => {
   try {
     const coupons = await Coupon.find().sort({ createdAt: -1 }).lean();
@@ -39,7 +37,6 @@ export const getAllCoupons = async (req, res) => {
   }
 };
 
-// حذف كوبون (أدمن بس)
 export const deleteCoupon = async (req, res) => {
   try {
     const { id } = req.params;
